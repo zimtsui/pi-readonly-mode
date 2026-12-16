@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import readonlyModeExtension from "../src/index.ts";
 
-const enter = "[PI READONLY MODE HINT] You are now in readonly mode when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
+const enter = "[PI READONLY MODE HINT] The user has switched you into readonly mode when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
 const exit = "[PI READONLY MODE HINT] You are no longer in readonly mode when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
 
 function setup() {
