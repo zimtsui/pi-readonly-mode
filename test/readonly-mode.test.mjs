@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
-import readonlyModeExtension from "../src/index.ts";
+import readonlyModeExtension from "../extensions/pi-readonly-mode.ts";
 
 const enter = "[PI READONLY MODE HINT] You are now in READONLY MODE when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
 const normal = "[PI READONLY MODE HINT] You are no longer in READONLY MODE when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
