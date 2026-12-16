@@ -1,7 +1,7 @@
 import type { ContextWithSystemEvent, CustomEntry, ExtensionAPI, ExtensionContext, SessionEntry } from "@earendil-works/pi-coding-agent";
 import { isDeepStrictEqual } from "node:util";
 
-const EXTENSION_ID = "pi-ro-mode";
+const EXTENSION_ID = "pi-readonly-mode";
 const READONLY_HINT = "[PI READONLY MODE HINT] You are now in READONLY MODE when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
 const NORMAL_HINT = "[PI READONLY MODE HINT] You are no longer in READONLY MODE when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
 

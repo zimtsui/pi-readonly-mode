@@ -1,5 +1,5 @@
 {
-  "name": "@zimtsui/pi-ro-mode",
+  "name": "@zimtsui/pi-readonly-mode",
   "version": "0.0.1",
   "description": "Prompt-based readonly mode for the Pi coding agent",
   "type": "module",

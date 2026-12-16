@@ -81,7 +81,7 @@ function setup() {
 }
 
 function hint(content, { timestamp }) {
-	return { role: "custom", customType: "pi-ro-mode", content, display: false, timestamp };
+	return { role: "custom", customType: "pi-readonly-mode", content, display: false, timestamp };
 }
 
 test("Shift+Tab records the mode and adds a separate hint before the next user message", () => {
@@ -91,7 +91,7 @@ test("Shift+Tab records the mode and adds a separate hint before the next user m
 	assert.deepEqual(s.request(), [system, old]);
 
 	s.toggle();
-	assert.equal(s.status.get("pi-ro-mode"), "readonly");
+	assert.equal(s.status.get("pi-readonly-mode"), "readonly");
 	const custom = s.appendCustom("background notification");
 	assert.deepEqual(s.request(), [system, old, custom]);
 	const first = s.append("user", [{ type: "image", data: "AA==", mimeType: "image/png" }]);
@@ -101,7 +101,7 @@ test("Shift+Tab records the mode and adds a separate hint before the next user m
 	assert.deepEqual(s.request(), readonlyRequest);
 
 	s.toggle();
-	assert.equal(s.status.has("pi-ro-mode"), false);
+	assert.equal(s.status.has("pi-readonly-mode"), false);
 	const third = s.append("user", "back to normal");
 	assert.deepEqual(s.request(), [...readonlyRequest, hint(normal, third), third]);
 	assert.deepEqual(s.modeEntries(), [true, false]);
@@ -118,7 +118,7 @@ test("active work and undelivered messages each block toggling without appending
 	s.toggle();
 	assert.equal(s.notifications.length, 2);
 	assert.deepEqual(s.modeEntries(), [true]);
-	assert.equal(s.status.get("pi-ro-mode"), "readonly");
+	assert.equal(s.status.get("pi-readonly-mode"), "readonly");
 
 	const queued = s.append("user", "delivered steering message");
 	s.setWork(true, false);
@@ -234,24 +234,24 @@ test("branch navigation and session startup restore recorded mode without adding
 	const normalPrompt = s.append("user", "exit readonly on this branch");
 
 	s.branchAt(root);
-	assert.equal(s.status.has("pi-ro-mode"), false);
+	assert.equal(s.status.has("pi-readonly-mode"), false);
 	const ordinaryBranch = s.append("user", "ordinary branch");
 	assert.deepEqual(s.request(), [system, root, ordinaryBranch]);
 
 	s.branchAt(readonlyPrompt);
-	assert.equal(s.status.get("pi-ro-mode"), "readonly");
+	assert.equal(s.status.get("pi-readonly-mode"), "readonly");
 	const stillReadonly = s.append("user", "continue readonly");
 	const readonlyRequest = [system, root, hint(enter, readonlyPrompt), readonlyPrompt, stillReadonly];
 	assert.deepEqual(s.request(), readonlyRequest);
 	const [checkpoint, summary] = s.compact();
 	s.reload("reload");
-	assert.equal(s.status.get("pi-ro-mode"), "readonly");
+	assert.equal(s.status.get("pi-readonly-mode"), "readonly");
 	const compacted = s.append("user", "compacted readonly branch");
 	assert.deepEqual(s.request(), [checkpoint, summary, hint(enter, summary), compacted]);
 
 	s.branchAt(normalPrompt);
 	s.reload("fork");
-	assert.equal(s.status.has("pi-ro-mode"), false);
+	assert.equal(s.status.has("pi-readonly-mode"), false);
 	assert.deepEqual(s.request(), [system, root, hint(enter, readonlyPrompt), readonlyPrompt, hint(normal, normalPrompt), normalPrompt]);
 	assert.deepEqual(s.modeEntries(), [true, false]);
 });
