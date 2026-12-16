@@ -1,0 +1,17 @@
+{
+  "name": "@zimtsui/pi-ro-mode",
+  "version": "0.0.1",
+  "description": "Prompt-based readonly mode for the Pi coding agent",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.10.0"
+  }
+}
