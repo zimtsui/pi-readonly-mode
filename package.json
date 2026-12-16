@@ -8,7 +8,7 @@
   },
   "pi": {
     "extensions": [
-      "./extenstions/pi-readonly-mode.ts"
+      "./extensions/pi-readonly-mode.ts"
     ]
   },
   "peerDependencies": {
