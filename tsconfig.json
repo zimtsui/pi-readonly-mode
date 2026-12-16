@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleDetection": "force",
+    "lib": ["esnext"],
+    "types": ["node"],
+    "noEmit": true,
+    "noUncheckedIndexedAccess": true,
+    "allowSyntheticDefaultImports": true,
+    "rewriteRelativeImportExtensions": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "resolveJsonModule": true,
+    "checkJs": true,
+    "rootDir": ".",
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*.ts"]
+}

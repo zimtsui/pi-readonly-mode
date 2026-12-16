@@ -1,4 +1,4 @@
-import type { ContextWithSystemEvent, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ContextWithSystemEvent, CustomEntry, ExtensionAPI, ExtensionContext, SessionEntry } from "@earendil-works/pi-coding-agent";
 import { isDeepStrictEqual } from "node:util";
 
 const EXTENSION_ID = "pi-ro-mode";
@@ -9,52 +9,71 @@ type Transcript = ContextWithSystemEvent["messages"];
 type UserMessage = Extract<Transcript[number], { role: "user" }>;
 type ProjectedUser = { entryId: string; content: UserMessage["content"] };
 
-export default function readonlyModeExtension(pi: ExtensionAPI): void {
+type ModeData = { readonly: boolean };
+type ModeEntry = CustomEntry & { data: ModeData };
+
+function isModeEntry(entry: SessionEntry): entry is ModeEntry {
+	// This extension always supplies ModeData when appending its own entries.
+	return entry.type === "custom" && entry.customType === EXTENSION_ID;
+}
+
+function getReadonlyMode(ctx: ExtensionContext): boolean {
+	return ctx.sessionManager.getBranch().findLast(isModeEntry)?.data.readonly ?? false;
+}
+
+function getHintsByEntry(branch: readonly SessionEntry[]): Map<string, string> {
+	const hints = new Map<string, string>();
 	let readonlyMode = false;
-	let pending: { after: string | null; hint: string } | undefined;
-	const hintsByEntry = new Map<string, string>();
+	let lastHintMode = false;
+	let compacted = false;
 
-	function bindPendingHint(ctx: ExtensionContext): void {
-		const scheduled = pending;
-		if (!scheduled) return;
-
-		const branch = ctx.sessionManager.getBranch();
-		const boundary = branch.findIndex((entry) => entry.id === scheduled.after);
-		if (scheduled.after !== null && boundary === -1) return;
-
-		const userEntry = branch.find((entry, index) =>
-			index > boundary && entry.type === "message" && entry.message.role === "user"
-		);
-		if (!userEntry) return;
-
-		hintsByEntry.set(userEntry.id, scheduled.hint);
-		pending = undefined;
+	for (const entry of branch) {
+		if (isModeEntry(entry)) {
+			readonlyMode = entry.data.readonly;
+		} else if (entry.type === "compaction") {
+			compacted = true;
+		} else if (entry.type === "message" && entry.message.role === "user") {
+			if (compacted || readonlyMode !== lastHintMode) {
+				hints.set(entry.id, readonlyMode ? ENTER_HINT : EXIT_HINT);
+				lastHintMode = readonlyMode;
+				compacted = false;
+			}
+		}
 	}
+	return hints;
+}
 
-	function scheduleHint(ctx: ExtensionContext, hint: string): void {
-		bindPendingHint(ctx);
-		pending = { after: ctx.sessionManager.getLeafId(), hint };
+function takeMatchingUser(bucket: ProjectedUser[], content: UserMessage["content"]): ProjectedUser | undefined {
+	for (const [index, user] of bucket.entries()) {
+		if (!isDeepStrictEqual(user.content, content)) continue;
+		bucket.splice(index, 1);
+		return user;
+	}
+}
+
+export default function readonlyModeExtension(pi: ExtensionAPI): void {
+	function syncStatus(_event: unknown, ctx: ExtensionContext): void {
+		ctx.ui.setStatus(EXTENSION_ID, getReadonlyMode(ctx) ? "readonly" : undefined);
 	}
 
 	pi.registerShortcut("shift+tab", {
 		description: "Toggle readonly mode",
 		handler: (ctx) => {
-			readonlyMode = !readonlyMode;
-			scheduleHint(ctx, readonlyMode ? ENTER_HINT : EXIT_HINT);
+			if (!ctx.isIdle() || ctx.hasPendingMessages()) {
+				ctx.ui.notify("Wait for Pi to finish before switching readonly mode.", "info");
+				return;
+			}
+			const readonlyMode = !getReadonlyMode(ctx);
+			pi.appendEntry<ModeData>(EXTENSION_ID, { readonly: readonlyMode });
 			ctx.ui.setStatus(EXTENSION_ID, readonlyMode ? "readonly" : undefined);
 		},
 	});
 
-	pi.on("session_compact", (_event, ctx) => {
-		if (readonlyMode) scheduleHint(ctx, ENTER_HINT);
-	});
-
-	pi.on("session_tree", (event) => {
-		if (pending) pending.after = event.newLeafId;
-	});
+	pi.on("session_start", syncStatus);
+	pi.on("session_tree", syncStatus);
 
 	pi.on("context_with_system", (event, ctx) => {
-		bindPendingHint(ctx);
+		const hintsByEntry = getHintsByEntry(ctx.sessionManager.getBranch());
 		if (hintsByEntry.size === 0) return;
 
 		// Request messages are copies. Use the session projection to recover their source
@@ -74,9 +93,8 @@ export default function readonlyModeExtension(pi: ExtensionAPI): void {
 		for (const message of event.messages) {
 			if (message.role === "user") {
 				const bucket = projectedUsers.get(message.timestamp);
-				const index = bucket?.findIndex((user) => isDeepStrictEqual(user.content, message.content));
-				if (bucket && index !== undefined && index !== -1) {
-					const [user] = bucket.splice(index, 1);
+				const user = bucket && takeMatchingUser(bucket, message.content);
+				if (user) {
 					const hint = hintsByEntry.get(user.entryId);
 					if (hint !== undefined) {
 						messages.push({
