@@ -2,8 +2,8 @@ import type { ContextWithSystemEvent, CustomEntry, ExtensionAPI, ExtensionContex
 import { isDeepStrictEqual } from "node:util";
 
 const EXTENSION_ID = "pi-ro-mode";
-const ENTER_HINT = "[PI READONLY MODE HINT] The user has switched you into readonly mode when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
-const EXIT_HINT = "[PI READONLY MODE HINT] You are no longer in readonly mode when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
+const READONLY_HINT = "[PI READONLY MODE HINT] You are now in READONLY MODE when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
+const NORMAL_HINT = "[PI READONLY MODE HINT] You are no longer in READONLY MODE when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
 
 type Transcript = ContextWithSystemEvent["messages"];
 type UserMessage = Extract<Transcript[number], { role: "user" }>;
@@ -21,26 +21,29 @@ function getReadonlyMode(ctx: ExtensionContext): boolean {
 	return ctx.sessionManager.getBranch().findLast(isModeEntry)?.data.readonly ?? false;
 }
 
-function getHintsByEntry(branch: readonly SessionEntry[]): Map<string, string> {
-	const hints = new Map<string, string>();
+function getHints(branch: readonly SessionEntry[]): { hintsByEntry: Map<string, string>; compactionHint?: string } {
+	const firstKeptEntryId = branch.findLast((entry) => entry.type === "compaction")?.firstKeptEntryId;
+	const hintsByEntry = new Map<string, string>();
 	let readonlyMode = false;
 	let lastHintMode = false;
-	let compacted = false;
+	let compactionHint: string | undefined;
 
 	for (const entry of branch) {
+		// The cut inherits the mode last applied to a user message, not a pending toggle.
+		if (entry.id === firstKeptEntryId) compactionHint = lastHintMode ? READONLY_HINT : NORMAL_HINT;
+
 		if (isModeEntry(entry)) {
 			readonlyMode = entry.data.readonly;
-		} else if (entry.type === "compaction") {
-			compacted = true;
-		} else if (entry.type === "message" && entry.message.role === "user") {
-			if (compacted || readonlyMode !== lastHintMode) {
-				hints.set(entry.id, readonlyMode ? ENTER_HINT : EXIT_HINT);
-				lastHintMode = readonlyMode;
-				compacted = false;
-			}
+		} else if (entry.type === "message" && entry.message.role === "user" && readonlyMode !== lastHintMode) {
+			hintsByEntry.set(entry.id, readonlyMode ? READONLY_HINT : NORMAL_HINT);
+			lastHintMode = readonlyMode;
 		}
 	}
-	return hints;
+	return { hintsByEntry, compactionHint };
+}
+
+function makeHint(content: string, timestamp: number): Extract<Transcript[number], { role: "custom" }> {
+	return { role: "custom", customType: EXTENSION_ID, content, display: false, timestamp };
 }
 
 function takeMatchingUser(bucket: ProjectedUser[], content: UserMessage["content"]): ProjectedUser | undefined {
@@ -73,8 +76,8 @@ export default function readonlyModeExtension(pi: ExtensionAPI): void {
 	pi.on("session_tree", syncStatus);
 
 	pi.on("context_with_system", (event, ctx) => {
-		const hintsByEntry = getHintsByEntry(ctx.sessionManager.getBranch());
-		if (hintsByEntry.size === 0) return;
+		const { hintsByEntry, compactionHint } = getHints(ctx.sessionManager.getBranch());
+		if (hintsByEntry.size === 0 && compactionHint === undefined) return;
 
 		// Request messages are copies. Use the session projection to recover their source
 		// entry IDs, consuming equal messages in transcript order if timestamps collide.
@@ -90,24 +93,21 @@ export default function readonlyModeExtension(pi: ExtensionAPI): void {
 		}
 
 		const messages: Transcript = [];
+		let pendingCompactionHint = compactionHint;
 		for (const message of event.messages) {
 			if (message.role === "user") {
 				const bucket = projectedUsers.get(message.timestamp);
 				const user = bucket && takeMatchingUser(bucket, message.content);
 				if (user) {
 					const hint = hintsByEntry.get(user.entryId);
-					if (hint !== undefined) {
-						messages.push({
-							role: "custom",
-							customType: EXTENSION_ID,
-							content: hint,
-							display: false,
-							timestamp: message.timestamp,
-						});
-					}
+					if (hint !== undefined) messages.push(makeHint(hint, message.timestamp));
 				}
 			}
 			messages.push(message);
+			if (message.role === "compactionSummary" && pendingCompactionHint !== undefined) {
+				messages.push(makeHint(pendingCompactionHint, message.timestamp));
+				pendingCompactionHint = undefined;
+			}
 		}
 		if (messages.length !== event.messages.length) return { messages };
 	});
