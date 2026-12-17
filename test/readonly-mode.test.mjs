@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import readonlyModeExtension from "../extensions/pi-readonly-mode.ts";
 
-const enter = "[PI READONLY MODE HINT] You are now in READONLY MODE when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
-const normal = "[PI READONLY MODE HINT] You are NO LONGER in readonly mode when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
+const enter = "[PI READONLY MODE HINT] You are now in READONLY MODE, in which you are not allowed to write any files except the temporary files (e.g. `/tmp/`, etc.).";
+const normal = "[PI READONLY MODE HINT] You are NO LONGER in readonly mode, in which you are not allowed to write any files except the temporary files (e.g. `/tmp/`, etc.).";
 
 function setup() {
 	const events = new Map();

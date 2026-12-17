@@ -2,8 +2,8 @@ import type { ContextWithSystemEvent, CustomEntry, ExtensionAPI, ExtensionContex
 import { isDeepStrictEqual } from "node:util";
 
 const EXTENSION_ID = "pi-readonly-mode";
-const READONLY_HINT = "[PI READONLY MODE HINT] You are now in READONLY MODE when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
-const NORMAL_HINT = "[PI READONLY MODE HINT] You are no longer in READONLY MODE when you are not allowed to write any files except temporary files (e.g. `/tmp/`, etc.).";
+const READONLY_HINT = "[PI READONLY MODE HINT] You are now in READONLY MODE, in which you are not allowed to write any files except the temporary files (e.g. `/tmp/`, etc.).";
+const NORMAL_HINT = "[PI READONLY MODE HINT] You are NO LONGER in readonly mode, in which you are not allowed to write any files except the temporary files (e.g. `/tmp/`, etc.).";
 
 type Transcript = ContextWithSystemEvent["messages"];
 type UserMessage = Extract<Transcript[number], { role: "user" }>;
